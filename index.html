@@ -53,7 +53,7 @@
     </div>
 
     <form class="input-bar" onsubmit="sendMessage(event)">
-      <input id="queryInput" type="text" placeholder="Type your question (e.g. what is rent ride)..." autocomplete="off" required />
+      <input id="queryInput" type="text" placeholder="Type your question ..." autocomplete="off" required />
       <button class="btn-send" id="sendBtn" type="submit">Send</button>
     </form>
   </div>
@@ -152,7 +152,7 @@
       textNode.textContent = text;
       div.appendChild(textNode);
 
-      if (sender === "bot" && text !== "Soch raha hoon...") {
+      if (sender === "bot" && text !== "Thinking...") {
         const voiceBar = document.createElement("div");
         voiceBar.className = "voice-bar";
 
@@ -207,7 +207,7 @@
       queryInput.value = "";
       sendBtn.disabled = true;
 
-      const loadingMsg = appendMessage("Soch raha hoon...", "bot");
+      const loadingMsg = appendMessage("Thinking...", "bot");
 
       try {
         const res = await fetch("/ask", {

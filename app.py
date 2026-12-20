@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 from pypdf import PdfReader
 from rank_bm25 import BM25Okapi
-from sentence_transformers import SentenceTransformer
+# from sentence_transformers import SentenceTransformer
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -18,13 +18,26 @@ from google.genai.errors import ServerError
 # 1. Setup Gemini & Local Embedding Model
 load_dotenv()
 client = genai.Client()
-embed_model = SentenceTransformer("all-MiniLM-L6-v2")
+# embed_model = SentenceTransformer("all-MiniLM-L6-v2")
+USE_LOCAL = os.getenv("USE_LOCAL_EMBEDDINGS", "false").lower() == "true"
 
+if USE_LOCAL:
+    from sentence_transformers import SentenceTransformer
+    embed_model = SentenceTransformer("all-MiniLM-L6-v2")
+    def get_embeddings(texts: List[str]) -> List[List[float]]:
+        return embed_model.encode(texts).tolist()
+else:
+    def get_embeddings(texts: List[str]) -> List[List[float]]:
+        res = client.models.embed_content(
+            model="gemini-embedding-001",
+            contents=texts
+        )
+        return [e.values for e in res.embeddings]
 PDF_FOLDER = "./pdfs"
 os.makedirs(PDF_FOLDER, exist_ok=True)
 
 # 2. Load Existing ChromaDB
-chroma_client = chromadb.PersistentClient(path=r".\chroma_db")
+chroma_client = chromadb.PersistentClient(path=r"./chroma_db")
 collection = chroma_client.get_or_create_collection(name="multi_pdf_notes")
 
 all_ids = []
@@ -91,8 +104,9 @@ def rewrite_query(user_query, history):
         return user_query
     history_text = format_history(history, max_turns=3)
     prompt = f"""
-Niche di gayi CHAT HISTORY ko dekh kar USER ke naye sawal ko ek clear, self-contained English search query mein likho.
-Sirf final rewritten query output karo — koi explanation nahi.
+Rewrite the user's latest question as a clear, self-contained English 
+search query based on the chat history provided below. 
+Output only the final rewritten query, without any explanation.
 
 CHAT HISTORY:
 {history_text}
@@ -116,7 +130,7 @@ def hybrid_search(query, selected_source=None, top_k=4, k_rrf=60):
     if not all_docs or bm25_index is None:
         return []
 
-    query_embedding = embed_model.encode([query]).tolist()
+    query_embedding = get_embeddings([query])
     query_kwargs = {
         "query_embeddings": query_embedding,
         "n_results": min(10, len(all_docs))
@@ -176,10 +190,10 @@ def clear_memory():
 @app.post("/upload")
 async def upload_pdf(file: UploadFile = File(...)):
     if not file.filename.lower().endswith(".pdf"):
-        return {"status": "error", "message": "Sirf .pdf files allow hain!"}
+        return {"status": "error", "message": "Only .pdf files are allowed!"}
 
     if file.filename in available_files:
-        return {"status": "error", "message": f"'{file.filename}' pehle se indexed hai."}
+        return {"status": "error", "message": f"'{file.filename}' Already indexed."}
 
     filepath = os.path.join(PDF_FOLDER, file.filename)
     content = await file.read()
@@ -201,9 +215,9 @@ async def upload_pdf(file: UploadFile = File(...)):
             chunk_counter += 1
 
     if not docs:
-        return {"status": "error", "message": "Is PDF se koi text extract nahi hua."}
+        return {"status": "error", "message": "No text is extracted form this PDF."}
 
-    embeddings = embed_model.encode(docs).tolist()
+    embeddings = get_embeddings(docs)
     collection.add(ids=ids, documents=docs, embeddings=embeddings, metadatas=metas)
 
     # Refresh BM25 + dropdown list immediately
@@ -223,7 +237,7 @@ def ask_rag(req: AskRequest):
 
     if not retrieved:
         return {
-            "answer": "Is filter ke andar koi matching content nahi mila.",
+            "answer": "According to this filter nothing matches from documents.",
             "rewritten_query": rewritten if rewritten != req.query else None,
             "sources": []
         }
