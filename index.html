@@ -29,6 +29,23 @@
     input:focus { border-color: #2563eb; }
     .btn-send { background: #2563eb; color: #fff; border: none; padding: 10px 18px; font-weight: 500; }
     .btn-send:disabled { background: #93c5fd; cursor: not-allowed; }
+    .btn-mic { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; padding: 10px 12px; font-size: 16px; border-radius: 8px; }
+    .btn-mic.listening { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+
+    /* Mobile Responsive Layout */
+    @media (max-width: 640px) {
+      body { padding: 0; }
+      .app { border-radius: 0; border: none; box-shadow: none; }
+      .header { padding: 10px 12px; flex-direction: column; align-items: stretch; gap: 8px; }
+      .header h2 { font-size: 15px; text-align: left; }
+      .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+      .controls select, .controls button { width: 100%; max-width: none !important; font-size: 12px; padding: 8px; }
+      .chat { padding: 12px; }
+      .msg { max-width: 92%; font-size: 14px; padding: 10px 12px; }
+      .input-bar { padding: 8px 10px; }
+      input { font-size: 16px; } /* iOS auto-zoom rokne ke liye */
+      .btn-send { padding: 10px 14px; }
+    }
   </style>
 </head>
 <body>
@@ -55,6 +72,7 @@
     <form class="input-bar" onsubmit="sendMessage(event)">
       <input id="queryInput" type="text" placeholder="Type your question ..." autocomplete="off" required />
       <button class="btn-send" id="sendBtn" type="submit">Send</button>
+      <button class="btn-mic" id="micBtn" type="button" onclick="toggleMic()" title="Speak">🎤</button>
     </form>
   </div>
 
@@ -212,7 +230,7 @@
         appendMessage(data.answer, "bot", data);
         speakText(data.answer);
       } catch (err) {
-        loadingMsg.textContent = "Error: Server se connect nahi ho paya.";
+        loadingMsg.textContent = "Error: Can't Connect with Server.";
       } finally {
         sendBtn.disabled = false;
         queryInput.focus();
@@ -222,7 +240,60 @@
     async function clearChat() {
       stopSpeech();
       await fetch("/clear", { method: "POST" });
-      chatBox.innerHTML = `<div class="msg bot">Chat memory reset ho gayi! Naya topic poochho.</div>`;
+      chatBox.innerHTML = `<div class="msg bot">Chat Memory Cleared! Ask New Topic.</div>`;
+    }
+
+    const micBtn = document.getElementById("micBtn");
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = "en-IN"; // English & Hinglish dono acche se pakadta hai
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add("listening");
+        micBtn.textContent = "🔴";
+        queryInput.placeholder = "Listening...";
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        queryInput.value = transcript;
+        queryInput.focus();
+      };
+
+      recognition.onerror = () => {
+        stopMicUI();
+      };
+
+      recognition.onend = () => {
+        stopMicUI();
+      };
+    }
+
+    function stopMicUI() {
+      isListening = false;
+      micBtn.classList.remove("listening");
+      micBtn.textContent = "🎤";
+      queryInput.placeholder = "Type or speak your question...";
+    }
+
+    function toggleMic() {
+      if (!recognition) {
+        alert("Your browser does not support Speech-to-Text. Use Edge/Chrome.");
+        return;
+      }
+      if (isListening) {
+        recognition.stop();
+      } else {
+        stopSpeech(); // Bolte waqt bot ki purani voice rok do
+        recognition.start();
+      }
     }
   </script>
 </body>
