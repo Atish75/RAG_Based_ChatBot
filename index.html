@@ -173,23 +173,15 @@
         div.appendChild(voiceBar);
       }
 
-      if (extra && (extra.rewritten_query || (extra.sources && extra.sources.length))) {
+      if (extra && extra.sources && extra.sources.length) {
         const meta = document.createElement("div");
         meta.className = "meta";
-        if (extra.rewritten_query) {
-          const rw = document.createElement("span");
-          rw.className = "rewrite";
-          rw.textContent = `Rewritten Query: "${extra.rewritten_query}"`;
-          meta.appendChild(rw);
-        }
-        if (extra.sources && extra.sources.length) {
-          extra.sources.forEach(s => {
-            const tag = document.createElement("span");
-            tag.className = "tag";
-            tag.textContent = `${s.source} (p.${s.page}) | ${s.found_by} | ${s.rrf_score}`;
-            meta.appendChild(tag);
-          });
-        }
+        extra.sources.forEach(s => {
+          const tag = document.createElement("span");
+          tag.className = "tag";
+          tag.textContent = `${s.source} (p.${s.page}) | ${s.found_by} | ${s.rrf_score}`;
+          meta.appendChild(tag);
+        });
         div.appendChild(meta);
       }
 
@@ -218,6 +210,7 @@
         const data = await res.json();
         loadingMsg.remove();
         appendMessage(data.answer, "bot", data);
+        speakText(data.answer);
       } catch (err) {
         loadingMsg.textContent = "Error: Server se connect nahi ho paya.";
       } finally {
