@@ -4,6 +4,9 @@ A lightweight, **Hybrid Retrieval-Augmented Generation (RAG)** web chatbot built
 
 # Live Link : https://rag-based-chatbot-p2rh.onrender.com
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-46E3B7?style=for-the-badge&logo=render&logoColor=white)](https://rag-based-chatbot-p2rh.onrender.com)
+
+[![Listed on Agensi.io](https://img.shields.io/badge/Listed%20on-Agensi.io%20(Free)-6366F1?style=for-the-badge)](https://www.agensi.io/skills/hybrid-rag-workflow)
 ## Key Features
 
 - **Hybrid Search (Vector + Keyword):** Combines semantic similarity search via **ChromaDB** with keyword matching via **BM25Okapi**.
